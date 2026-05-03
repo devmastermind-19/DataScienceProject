@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Energy Forecasting — Phase 1 vs Phase 2 Dashboard</title>
+<meta name="description" content="Interactive comparison dashboard for deep learning time-series forecasting models on household electric power consumption.">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0e1a;--card:#111827;--card-border:#1e293b;--accent:#6366f1;--accent2:#8b5cf6;--green:#10b981;--red:#ef4444;--amber:#f59e0b;--text:#e2e8f0;--text-muted:#94a3b8;--glass:rgba(17,24,39,.65)}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle at 30% 20%,rgba(99,102,241,.08) 0%,transparent 50%),radial-gradient(circle at 70% 80%,rgba(139,92,246,.06) 0%,transparent 50%);z-index:0;pointer-events:none}
+
+.container{max-width:1400px;margin:0 auto;padding:20px;position:relative;z-index:1}
+
+header{text-align:center;padding:40px 0 30px}
+header h1{font-size:2.4rem;font-weight:800;background:linear-gradient(135deg,#6366f1,#a78bfa,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px;letter-spacing:-.5px}
+header p{color:var(--text-muted);font-size:1rem;font-weight:300}
+
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:32px}
+.stat-card{background:var(--glass);backdrop-filter:blur(12px);border:1px solid var(--card-border);border-radius:16px;padding:24px;text-align:center;transition:transform .25s,box-shadow .25s}
+.stat-card:hover{transform:translateY(-4px);box-shadow:0 8px 32px rgba(99,102,241,.15)}
+.stat-card .label{font-size:.75rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);margin-bottom:8px}
+.stat-card .value{font-size:2rem;font-weight:700;color:var(--accent)}
+.stat-card .sub{font-size:.8rem;color:var(--text-muted);margin-top:4px}
+.stat-card.green .value{color:var(--green)}
+.stat-card.amber .value{color:var(--amber)}
+
+.section{margin-bottom:40px}
+.section-title{font-size:1.3rem;font-weight:700;margin-bottom:16px;padding-left:12px;border-left:3px solid var(--accent)}
+
+.chart-card{background:var(--glass);backdrop-filter:blur(12px);border:1px solid var(--card-border);border-radius:16px;padding:28px;margin-bottom:24px}
+.chart-card h3{font-size:1rem;font-weight:600;margin-bottom:16px;color:var(--text)}
+.chart-row{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media(max-width:900px){.chart-row{grid-template-columns:1fr}}
+
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+table th{background:rgba(99,102,241,.15);color:var(--accent);padding:12px 16px;text-align:left;font-weight:600;border-bottom:1px solid var(--card-border)}
+table td{padding:10px 16px;border-bottom:1px solid rgba(30,41,59,.5)}
+table tr:hover td{background:rgba(99,102,241,.05)}
+.badge-up{color:var(--green);font-weight:600}
+.badge-down{color:var(--red);font-weight:600}
+
+.tabs{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+.tab-btn{padding:8px 20px;border-radius:8px;border:1px solid var(--card-border);background:transparent;color:var(--text-muted);cursor:pointer;font-family:inherit;font-size:.82rem;transition:all .2s}
+.tab-btn.active,.tab-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tab-content{display:none}.tab-content.active{display:block}
+
+.loader{text-align:center;padding:60px;color:var(--text-muted);font-size:.9rem}
+.note{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);border-radius:12px;padding:16px 20px;margin-bottom:24px;font-size:.85rem;color:var(--amber);line-height:1.6}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+  <h1>⚡ Energy Forecasting Dashboard</h1>
+  <p>Phase 1 (Baseline Replication) vs Phase 2 (Improvised Pipeline) — Comparative Analysis</p>
+</header>
+
+<div id="stats-grid" class="stats-grid"></div>
+
+<div class="note" id="note-box" style="display:none">
+  <strong>📌 Note:</strong> If data files are not loading, run the pipeline scripts first:
+  <code>python data_prep_improved.py → python run_improved.py → python evaluate_improved.py → python prepare_dashboard_data.py</code>
+</div>
+
+<!-- Metrics Comparison -->
+<div class="section">
+  <h2 class="section-title">Metrics Comparison</h2>
+  <div class="chart-row">
+    <div class="chart-card"><h3>MAE Comparison</h3><canvas id="maeChart"></canvas></div>
+    <div class="chart-card"><h3>MSE Comparison</h3><canvas id="mseChart"></canvas></div>
+  </div>
+  <div class="chart-card"><h3>MAPE Comparison</h3><canvas id="mapeChart"></canvas></div>
+</div>
+
+<!-- Comparative Table -->
+<div class="section">
+  <h2 class="section-title">Detailed Metrics Table</h2>
+  <div class="chart-card"><div id="metricsTable"></div></div>
+</div>
+
+<!-- Predictions Overlay -->
+<div class="section">
+  <h2 class="section-title">Prediction Overlays</h2>
+  <div class="tabs" id="predTabs"></div>
+  <div class="chart-card" id="predChartBox"><canvas id="predChart"></canvas></div>
+</div>
+
+<!-- Ablation Study -->
+<div class="section">
+  <h2 class="section-title">Ablation Study — Component Impact</h2>
+  <div class="chart-row">
+    <div class="chart-card"><h3>Ablation MAE Progression</h3><canvas id="ablMAE"></canvas></div>
+    <div class="chart-card"><h3>Ablation MSE Progression</h3><canvas id="ablMSE"></canvas></div>
+  </div>
+  <div class="chart-card"><div id="ablationTable"></div></div>
+</div>
+</div>
+
+<script>
+const COLORS={
+  phase1:'rgba(239,68,68,.8)',phase2:'rgba(99,102,241,.8)',
+  actual:'rgba(16,185,129,.9)',
+  models:['#6366f1','#8b5cf6','#a78bfa','#f59e0b','#10b981','#ef4444','#06b6d4']
+};
+const DATA_DIR='../data/';
+
+async function loadJSON(file){
+  try{const r=await fetch(DATA_DIR+file);if(!r.ok)throw new Error(r.status);return await r.json()}
+  catch(e){console.warn('Could not load '+file,e);return null}
+}
+
+function makeBarChart(canvasId,labels,datasets,yLabel=''){
+  const ctx=document.getElementById(canvasId);
+  new Chart(ctx,{type:'bar',data:{labels,datasets},options:{
+    responsive:true,plugins:{legend:{labels:{color:'#94a3b8',font:{family:'Inter'}}}},
+    scales:{x:{ticks:{color:'#94a3b8',font:{family:'Inter'}}},
+            y:{title:{display:!!yLabel,text:yLabel,color:'#94a3b8'},ticks:{color:'#94a3b8'},grid:{color:'rgba(30,41,59,.5)'}}}
+  }});
+}
+
+function renderMetricsCharts(data){
+  if(!data||!data.phase1.length)return;
+  const labels=data.phase1.map(d=>d.Model);
+  const p1MAE=data.phase1.map(d=>d.MAE),p2MAE=(data.phase2||[]).map(d=>d.MAE);
+  const p1MSE=data.phase1.map(d=>d.MSE),p2MSE=(data.phase2||[]).map(d=>d.MSE);
+  const p1MAPE=data.phase1.map(d=>d.MAPE),p2MAPE=(data.phase2||[]).map(d=>d.MAPE);
+
+  const ds=(l1,l2,lbl)=>[
+    {label:'Phase 1 — '+lbl,data:l1,backgroundColor:COLORS.phase1,borderRadius:6},
+    ...(l2.length?[{label:'Phase 2 — '+lbl,data:l2,backgroundColor:COLORS.phase2,borderRadius:6}]:[])
+  ];
+  makeBarChart('maeChart',labels,ds(p1MAE,p2MAE,'MAE'),'MAE');
+  makeBarChart('mseChart',labels,ds(p1MSE,p2MSE,'MSE'),'MSE');
+  makeBarChart('mapeChart',labels,ds(p1MAPE,p2MAPE,'MAPE'),'MAPE');
+}
+
+function renderMetricsTable(data){
+  if(!data||!data.phase1.length)return;
+  const box=document.getElementById('metricsTable');
+  let html='<table><tr><th>Model</th><th>P1 MAE</th><th>P2 MAE</th><th>ΔMAE</th><th>P1 MSE</th><th>P2 MSE</th><th>ΔMSE</th><th>P1 MAPE</th><th>P2 MAPE</th><th>ΔMAPE</th></tr>';
+  data.phase1.forEach((p1,i)=>{
+    const p2=(data.phase2||[])[i]||{};
+    const delta=(a,b)=>{if(!b||!b)return'—';const d=((a-b)/a*100).toFixed(1);return d>0?`<span class="badge-up">↓${d}%</span>`:`<span class="badge-down">↑${Math.abs(d)}%</span>`};
+    html+=`<tr><td><strong>${p1.Model}</strong></td><td>${p1.MAE}</td><td>${p2.MAE||'—'}</td><td>${delta(p1.MAE,p2.MAE)}</td><td>${p1.MSE}</td><td>${p2.MSE||'—'}</td><td>${delta(p1.MSE,p2.MSE)}</td><td>${p1.MAPE}</td><td>${p2.MAPE||'—'}</td><td>${delta(p1.MAPE,p2.MAPE)}</td></tr>`;
+  });
+  html+='</table>';box.innerHTML=html;
+}
+
+function renderStats(data){
+  if(!data||!data.phase1.length)return;
+  const grid=document.getElementById('stats-grid');
+  const best1=data.phase1.reduce((a,b)=>a.MAE<b.MAE?a:b);
+  let cards=`<div class="stat-card"><div class="label">Models Evaluated</div><div class="value">7</div><div class="sub">Deep Learning Architectures</div></div>`;
+  cards+=`<div class="stat-card green"><div class="label">Best Phase 1 MAE</div><div class="value">${best1.MAE}</div><div class="sub">${best1.Model}</div></div>`;
+  if(data.phase2&&data.phase2.length){
+    const best2=data.phase2.reduce((a,b)=>a.MAE<b.MAE?a:b);
+    cards+=`<div class="stat-card"><div class="label">Best Phase 2 MAE</div><div class="value">${best2.MAE}</div><div class="sub">${best2.Model}</div></div>`;
+    cards+=`<div class="stat-card amber"><div class="label">Exogenous Features</div><div class="value">10</div><div class="sub">Temporal + Weather + Physics</div></div>`;
+  }
+  cards+=`<div class="stat-card"><div class="label">Training Steps</div><div class="value">1000</div><div class="sub">20× Phase 1 baseline</div></div>`;
+  grid.innerHTML=cards;
+}
+
+let predChart=null;
+function renderPredictions(data){
+  if(!data)return;
+  const tabs=document.getElementById('predTabs');
+  const phases=['phase1','phase2'];
+  const models=['NBEATSx','NBEATS','NHITS','DLinear','Autoformer','Informer','FEDformer'];
+  let btns='';
+  phases.forEach(p=>{models.forEach((m,i)=>{
+    if(data[p]&&data[p][m]){btns+=`<button class="tab-btn" data-phase="${p}" data-model="${m}">${p==='phase1'?'P1':'P2'}: ${m}</button>`}
+  })});
+  tabs.innerHTML=btns;
+  const allBtns=tabs.querySelectorAll('.tab-btn');
+  if(allBtns.length)allBtns[0].classList.add('active');
+
+  function showPred(phase,model){
+    const d=data[phase];if(!d||!d[model])return;
+    if(predChart)predChart.destroy();
+    const ctx=document.getElementById('predChart');
+    predChart=new Chart(ctx,{type:'line',data:{labels:d.timestamps,datasets:[
+      {label:'Actual',data:d.actual,borderColor:COLORS.actual,borderWidth:2,pointRadius:0,tension:.3},
+      {label:model+' ('+phase+')',data:d[model],borderColor:COLORS.models[0],borderWidth:2,pointRadius:0,tension:.3,borderDash:[5,3]}
+    ]},options:{responsive:true,interaction:{intersect:false,mode:'index'},
+      plugins:{legend:{labels:{color:'#94a3b8',font:{family:'Inter'}}}},
+      scales:{x:{ticks:{color:'#94a3b8',maxTicksLimit:12,font:{family:'Inter'}}},y:{ticks:{color:'#94a3b8'},grid:{color:'rgba(30,41,59,.5)'}}}
+    }});
+  }
+
+  allBtns.forEach(b=>b.addEventListener('click',()=>{
+    allBtns.forEach(x=>x.classList.remove('active'));b.classList.add('active');
+    showPred(b.dataset.phase,b.dataset.model);
+  }));
+  if(allBtns.length){const f=allBtns[0];showPred(f.dataset.phase,f.dataset.model)}
+}
+
+function renderAblation(data){
+  if(!data||!data.length)return;
+  const labels=data.map(d=>d.Configuration.split(':')[0]);
+  makeBarChart('ablMAE',labels,[{label:'MAE',data:data.map(d=>d.MAE),backgroundColor:COLORS.models.slice(0,data.length),borderRadius:6}],'MAE');
+  makeBarChart('ablMSE',labels,[{label:'MSE',data:data.map(d=>d.MSE),backgroundColor:COLORS.models.slice(0,data.length),borderRadius:6}],'MSE');
+
+  const box=document.getElementById('ablationTable');
+  let html='<table><tr><th>Config</th><th>Input Size</th><th>Steps</th><th># Futr</th><th># Hist</th><th>MAE</th><th>MSE</th><th>MAPE</th></tr>';
+  data.forEach(d=>{html+=`<tr><td><strong>${d.Configuration}</strong></td><td>${d.input_size}</td><td>${d.max_steps}</td><td>${d.n_futr_features}</td><td>${d.n_hist_features}</td><td>${d.MAE}</td><td>${d.MSE}</td><td>${d.MAPE}</td></tr>`});
+  html+='</table>';box.innerHTML=html;
+}
+
+(async()=>{
+  const[metrics,preds,ablation]=await Promise.all([
+    loadJSON('dashboard_metrics.json'),loadJSON('dashboard_predictions.json'),loadJSON('dashboard_ablation.json')
+  ]);
+  if(!metrics&&!preds){document.getElementById('note-box').style.display='block'}
+  if(metrics){renderStats(metrics);renderMetricsCharts(metrics);renderMetricsTable(metrics)}
+  if(preds)renderPredictions(preds);
+  if(ablation)renderAblation(ablation);
+})();
+</script>
+</body>
+</html>

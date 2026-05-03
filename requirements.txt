@@ -1,0 +1,6 @@
+pandas
+numpy
+optuna
+neuralforecast
+pytorch-lightning
+torch
