@@ -17,15 +17,6 @@ improvisation/
 ├── prepare_dashboard_data.py  # Generate JSON for dashboard visualization
 ├── dashboard/
 │   └── index.html             # Interactive Chart.js comparison dashboard
-├── data/                      # Generated outputs (created at runtime)
-│   ├── hourly_electricity_improved.csv
-│   ├── cv_results_improved.csv
-│   ├── metrics_improved.csv
-│   ├── comparative_metrics.csv
-│   ├── ablation_results.csv
-│   ├── optuna_trials.csv
-│   ├── optuna_best_params.csv
-│   └── dashboard_*.json
 └── README.md                  # This file
 ```
 
